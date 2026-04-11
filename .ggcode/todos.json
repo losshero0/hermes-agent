@@ -1,0 +1,52 @@
+[
+  {
+    "id": "r1",
+    "content": "1. toolsets.py: description says OneBot 11, should be Official API v2",
+    "status": "done"
+  },
+  {
+    "id": "r2",
+    "content": "2. tools/send_message_tool.py: error message missing httpx",
+    "status": "done"
+  },
+  {
+    "id": "r3",
+    "content": "3. hermes_cli/tools_config.py: QQ enablement uses QQ_WEBSOCKET_URL instead of QQ_APP_ID",
+    "status": "done"
+  },
+  {
+    "id": "r4",
+    "content": "4. gateway/config.py: get_connected_platforms checks websocket_url instead of app_id/client_secret",
+    "status": "done"
+  },
+  {
+    "id": "r5",
+    "content": "5. hermes_cli/config.py: missing QQ_GROUP_ALLOWED_USERS and QQ_ALLOW_ALL_USERS",
+    "status": "done"
+  },
+  {
+    "id": "r6",
+    "content": "6. gateway/run.py: check_qq_requirements warning missing httpx",
+    "status": "done"
+  },
+  {
+    "id": "r7",
+    "content": "7. gateway/run.py: Platform.WEIXIN removed from auth env var maps - upstream issue",
+    "status": "done"
+  },
+  {
+    "id": "r8",
+    "content": "8. gateway/run.py: /background running-agent guard - upstream change",
+    "status": "done"
+  },
+  {
+    "id": "r9",
+    "content": "9. tests/gateway/test_qq.py: verify tests match new adapter API",
+    "status": "done"
+  },
+  {
+    "id": "r10",
+    "content": "10. Amend commit and push",
+    "status": "done"
+  }
+]

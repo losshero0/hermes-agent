@@ -152,6 +152,7 @@ def _handle_send(args):
         "whatsapp": Platform.WHATSAPP,
         "signal": Platform.SIGNAL,
         "bluebubbles": Platform.BLUEBUBBLES,
+        "qq": Platform.QQ,
         "matrix": Platform.MATRIX,
         "mattermost": Platform.MATTERMOST,
         "homeassistant": Platform.HOMEASSISTANT,
@@ -423,6 +424,8 @@ async def _send_to_platform(platform, pconfig, chat_id, message, thread_id=None,
             result = await _send_wecom(pconfig.extra, chat_id, chunk)
         elif platform == Platform.BLUEBUBBLES:
             result = await _send_bluebubbles(pconfig.extra, chat_id, chunk)
+        elif platform == Platform.QQ:
+            result = await _send_qq(pconfig, chat_id, chunk)
         else:
             result = {"error": f"Direct sending not yet implemented for {platform.value}"}
 
@@ -1033,6 +1036,31 @@ def _check_send_message():
         return is_gateway_running()
     except Exception:
         return False
+
+
+async def _send_qq(pconfig, chat_id, message):
+    """Send via QQ Bot API using the adapter's REST API."""
+    try:
+        from gateway.platforms.qq import QQAdapter, check_qq_requirements
+        if not check_qq_requirements():
+            return {"error": "QQ requirements not met (need aiohttp + httpx)."}
+    except ImportError:
+        return {"error": "QQ adapter not available."}
+
+    try:
+        adapter = QQAdapter(pconfig)
+        connected = await adapter.connect()
+        if not connected:
+            return _error("QQ: failed to connect to server")
+        try:
+            result = await adapter.send(chat_id, message)
+            if not result.success:
+                return _error(f"QQ send failed: {result.error}")
+            return {"success": True, "platform": "qq", "chat_id": chat_id, "message_id": result.message_id}
+        finally:
+            await adapter.disconnect()
+    except Exception as e:
+        return _error(f"QQ send failed: {e}")
 
 
 # --- Registry ---
