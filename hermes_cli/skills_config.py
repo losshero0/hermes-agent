@@ -31,8 +31,7 @@ PLATFORMS = {
     "dingtalk": "💬 DingTalk",
     "feishu": "🪽 Feishu",
     "wecom": "💬 WeCom",
-    "weixin": "💬 Weixin",
-    "webhook": "🔗 Webhook",
+    "zulip": "💬 Zulip",
 }
 
 # ─── Config Helpers ───────────────────────────────────────────────────────────
