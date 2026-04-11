@@ -1052,25 +1052,31 @@ def _apply_env_overrides(config: GatewayConfig) -> None:
             name=os.getenv("BLUEBUBBLES_HOME_CHANNEL_NAME", "Home"),
         )
 
-    # QQ Bot
-    qq_app_id = os.getenv("QQ_APP_ID", "").strip()
-    qq_client_secret = os.getenv("QQ_CLIENT_SECRET", "").strip()
-    if qq_app_id and qq_client_secret:
+    # QQ (Official Bot API v2)
+    qq_app_id = os.getenv("QQ_APP_ID")
+    qq_client_secret = os.getenv("QQ_CLIENT_SECRET")
+    if qq_app_id or qq_client_secret:
         if Platform.QQ not in config.platforms:
             config.platforms[Platform.QQ] = PlatformConfig()
         config.platforms[Platform.QQ].enabled = True
-        config.platforms[Platform.QQ].extra.update({
-            "app_id": qq_app_id,
-            "client_secret": qq_client_secret,
-            "markdown_support": os.getenv("QQ_MARKDOWN_SUPPORT", "true").lower() in ("true", "1", "yes"),
-        })
-    qq_home = os.getenv("QQ_HOME_CHANNEL", "").strip()
-    if qq_home and Platform.QQ in config.platforms:
-        config.platforms[Platform.QQ].home_channel = HomeChannel(
-            platform=Platform.QQ,
-            chat_id=qq_home,
-            name=os.getenv("QQ_HOME_CHANNEL_NAME", "Home"),
-        )
+        extra = config.platforms[Platform.QQ].extra
+        if qq_app_id:
+            extra["app_id"] = qq_app_id
+        if qq_client_secret:
+            extra["client_secret"] = qq_client_secret
+        qq_allowed_users = os.getenv("QQ_ALLOWED_USERS", "").strip()
+        if qq_allowed_users:
+            extra["allow_from"] = qq_allowed_users
+        qq_group_allowed = os.getenv("QQ_GROUP_ALLOWED_USERS", "").strip()
+        if qq_group_allowed:
+            extra["group_allow_from"] = qq_group_allowed
+        qq_home = os.getenv("QQ_HOME_CHANNEL", "").strip()
+        if qq_home:
+            config.platforms[Platform.QQ].home_channel = HomeChannel(
+                platform=Platform.QQ,
+                chat_id=qq_home,
+                name=os.getenv("QQ_HOME_CHANNEL_NAME", "Home"),
+            )
 
     # Session settings
     idle_minutes = os.getenv("SESSION_IDLE_MINUTES")

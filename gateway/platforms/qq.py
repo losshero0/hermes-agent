@@ -137,14 +137,14 @@ def _coerce_list(value: Any) -> List[str]:
 # ---------------------------------------------------------------------------
 
 class QQAdapter(BasePlatformAdapter):
+    """QQ Bot adapter backed by the official QQ Bot WebSocket Gateway + REST API."""
+
     def _fail_pending(self, reason: str) -> None:
         """Fail all pending response futures."""
         for fut in self._pending_responses.values():
             if not fut.done():
                 fut.set_exception(RuntimeError(reason))
         self._pending_responses.clear()
-
-    """QQ Bot adapter backed by the official QQ Bot WebSocket Gateway + REST API."""
 
     MAX_MESSAGE_LENGTH = MAX_MESSAGE_LENGTH
 
