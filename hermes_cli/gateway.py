@@ -2118,8 +2118,8 @@ def _setup_dingtalk():
     method = prompt_choice(
         "  选择配置方式",
         [
-            "扫码授权（推荐，自动获取 AppKey 和 AppSecret）",
-            "手动输入 AppKey 和 AppSecret",
+            "扫码授权（推荐，自动获取 Client ID 和 Client Secret）",
+            "手动输入 Client ID 和 Client Secret",
         ],
         default=0,
     )
@@ -2516,6 +2516,8 @@ def gateway_setup():
             _setup_signal()
         elif platform["key"] == "weixin":
             _setup_weixin()
+        elif platform["key"] == "dingtalk":
+            _setup_dingtalk()
         else:
             _setup_standard_platform(platform)
 
