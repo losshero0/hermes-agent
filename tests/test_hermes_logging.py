@@ -300,8 +300,19 @@ class TestGatewayMode:
 
         import uuid
         tag = uuid.uuid4().hex[:8]
-        logging.getLogger("gateway.run").info("gateway msg %s", tag)
-        logging.getLogger("tools.file_tools").info("file msg %s", tag)
+
+        gw_logger = logging.getLogger("gateway.run")
+        tool_logger = logging.getLogger("tools.file_tools")
+
+        # Guard against cross-test pollution: ensure child loggers inherit
+        # root level (NOTSET) and propagate upward.
+        gw_logger.setLevel(logging.NOTSET)
+        tool_logger.setLevel(logging.NOTSET)
+        gw_logger.propagate = True
+        tool_logger.propagate = True
+
+        gw_logger.info("gateway msg %s", tag)
+        tool_logger.info("file msg %s", tag)
 
         for h in logging.getLogger().handlers:
             h.flush()
