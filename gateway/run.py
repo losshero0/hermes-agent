@@ -6798,6 +6798,28 @@ class GatewayRunner:
 
         enriched_parts = []
         for path in image_paths:
+            # Check if a vision backend is actually available before attempting
+            # the LLM call.  When no compatible backend exists (e.g. DashScope,
+            # DeepSeek, or no auxiliary key), skip the call and return the local
+            # path so the model can use MCP image tools or other skills instead.
+            _vision_backend_ok = False
+            try:
+                from agent.auxiliary_client import resolve_vision_provider_client
+                _vp, _vc, _vm = resolve_vision_provider_client(async_mode=True)
+                _vision_backend_ok = _vc is not None
+            except Exception:
+                pass
+
+            if not _vision_backend_ok:
+                enriched_parts.append(
+                    f"[The user sent an image. It has been saved to {path}\n"
+                    f"No compatible vision model is available, so the image "
+                    f"was not analyzed automatically.\n"
+                    f"You can use an MCP image analysis tool (e.g. zai-mcp-server "
+                    f"analyze_image) or a skill to analyze it.]"
+                )
+                continue
+
             try:
                 logger.debug("Auto-analyzing user image: %s", path)
                 result_json = await vision_analyze_tool(
@@ -6813,17 +6835,18 @@ class GatewayRunner:
                         f"image_url: {path} ~]"
                     )
                 else:
+                    # Vision call returned an error — include path for MCP fallback
                     enriched_parts.append(
                         "[The user sent an image but I couldn't quite see it "
-                        "this time (>_<) You can try looking at it yourself "
-                        f"with vision_analyze using image_url: {path}]"
+                        "this time (>_<) You can try analyzing it with an MCP "
+                        f"image tool or vision_analyze using image_url: {path}]"
                     )
             except Exception as e:
                 logger.error("Vision auto-analysis error: %s", e)
                 enriched_parts.append(
                     f"[The user sent an image but something went wrong when I "
-                    f"tried to look at it~ You can try examining it yourself "
-                    f"with vision_analyze using image_url: {path}]"
+                    f"tried to look at it~ The image is saved at {path} — "
+                    f"you can try an MCP image analysis tool to examine it.]"
                 )
 
         # Combine: vision descriptions first, then the user's original text

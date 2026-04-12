@@ -979,9 +979,11 @@ class QQAdapter(BasePlatformAdapter):
                 # Image: download and cache locally.
                 try:
                     cached_path = await self._download_and_cache(url, ct)
-                    if cached_path:
+                    if cached_path and os.path.isfile(cached_path):
                         image_urls.append(cached_path)
                         image_media_types.append(ct or "image/jpeg")
+                    elif cached_path:
+                        logger.warning("[QQ] Cached image path does not exist: %s", cached_path)
                 except Exception as exc:
                     logger.debug("[QQ] Failed to cache image: %s", exc)
             else:
@@ -1770,6 +1772,12 @@ class QQAdapter(BasePlatformAdapter):
             local_path = (Path.cwd() / local_path).resolve()
 
         if not local_path.exists() or not local_path.is_file():
+            # Guard against placeholder paths like "<path>" that the LLM
+            # sometimes emits instead of real file paths.
+            if source.startswith("<") or len(source) < 3:
+                raise ValueError(
+                    f"Invalid media source (looks like a placeholder): {source!r}"
+                )
             raise FileNotFoundError(f"Media file not found: {local_path}")
 
         raw = local_path.read_bytes()

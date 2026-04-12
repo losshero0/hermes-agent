@@ -1167,8 +1167,11 @@ class BasePlatformAdapter(ABC):
             if len(path) >= 2 and path[0] == path[-1] and path[0] in "`\"'":
                 path = path[1:-1].strip()
             path = path.lstrip("`\"'").rstrip("`\"',.;:)}]")
-            if path:
-                media.append((path, has_voice_tag))
+            # Skip placeholder values that look like template vars or are too
+            # short to be real paths (e.g. "<path>", "path", "", "<file>").
+            if not path or path.startswith("<") or len(path) < 3:
+                continue
+            media.append((path, has_voice_tag))
 
         # Remove MEDIA tags from content (including surrounding quote/backtick wrappers)
         if media:
