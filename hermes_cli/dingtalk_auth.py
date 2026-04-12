@@ -154,6 +154,30 @@ def wait_for_registration_success(
 
 # ── QR code rendering ─────────────────────────────────────────────────────
 
+def _ensure_qrcode_installed() -> bool:
+    """Try to import qrcode; if missing, auto-install it via pip/uv."""
+    try:
+        import qrcode  # noqa: F401
+        return True
+    except ImportError:
+        pass
+
+    import subprocess
+
+    # Try uv first (Hermes convention), then pip
+    for cmd in (
+        [sys.executable, "-m", "uv", "pip", "install", "qrcode"],
+        [sys.executable, "-m", "pip", "install", "-q", "qrcode"],
+    ):
+        try:
+            subprocess.check_call(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            import qrcode  # noqa: F401,F811
+            return True
+        except (subprocess.CalledProcessError, ImportError, FileNotFoundError):
+            continue
+    return False
+
+
 def render_qr_to_terminal(url: str) -> bool:
     """Render *url* as a compact QR code in the terminal.
 
@@ -223,12 +247,16 @@ def dingtalk_qr_auth() -> Optional[Tuple[str, str]]:
 
     url = reg["verification_uri_complete"]
 
+    # Ensure qrcode library is available (auto-install if missing)
+    if not _ensure_qrcode_installed():
+        print_warning("  qrcode 库安装失败，将仅显示链接。")
+
     print()
     print_info("  请用钉钉扫描下方二维码完成授权：")
     print()
 
     if not render_qr_to_terminal(url):
-        print_info(f"  (QR 库不可用，请手动打开链接：{url})")
+        print_warning(f"  二维码渲染失败，请手动打开下方链接完成授权：")
 
     print()
     print_info(f"  或手动打开链接：{url}")
