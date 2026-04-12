@@ -134,7 +134,7 @@ class DingTalkAdapter(BasePlatformAdapter):
         while self._running:
             try:
                 logger.debug("[%s] Starting stream client...", self.name)
-                await self._stream_client.start()
+                await asyncio.to_thread(self._stream_client.start)
             except asyncio.CancelledError:
                 return
             except Exception as e:
@@ -315,34 +315,15 @@ class _IncomingHandler(ChatbotHandler if DINGTALK_STREAM_AVAILABLE else object):
         self._adapter = adapter
         self._loop = loop
 
-    def process(self, message):
+    def process(self, message: "ChatbotMessage"):
         """Called by dingtalk-stream in its thread when a message arrives.
 
         Schedules the async handler on the main event loop.
         """
-        logger.info("[DingTalk] process() called with message type: %s", type(message).__name__)
         loop = self._loop
         if loop is None or loop.is_closed():
             logger.error("[DingTalk] Event loop unavailable, cannot dispatch message")
             return dingtalk_stream.AckMessage.STATUS_OK, "OK"
-
-        # Convert CallbackMessage to ChatbotMessage if needed
-        if hasattr(message, 'data') and not hasattr(message, 'text'):
-            try:
-                from dingtalk_stream import ChatbotMessage as CBM
-                chatbot_msg = CBM.from_dict(message.to_dict() if hasattr(message, 'to_dict') else {})
-                # Copy raw data fields
-                import json
-                data = message.data if isinstance(message.data, dict) else json.loads(message.data) if isinstance(message.data, str) else {}
-                for key, value in data.items():
-                    if not hasattr(chatbot_msg, key):
-                        setattr(chatbot_msg, key, value)
-                    elif getattr(chatbot_msg, key) is None:
-                        setattr(chatbot_msg, key, value)
-                message = chatbot_msg
-                logger.info("[DingTalk] Converted to ChatbotMessage, text=%s", getattr(message, 'text', 'N/A'))
-            except Exception as e:
-                logger.warning("[DingTalk] Could not convert message: %s", e)
 
         future = asyncio.run_coroutine_threadsafe(self._adapter._on_message(message), loop)
         try:
