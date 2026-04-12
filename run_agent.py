@@ -8282,7 +8282,8 @@ class AIAgent:
                                 "completed": False,
                                 "api_calls": api_call_count,
                                 "error": "Invalid API response shape. Likely rate limited or malformed provider response.",
-                                "failed": True  # Mark as failure for filtering
+                                "failed": True,  # Mark as failure for filtering
+                                "error_reason": FailoverReason.unknown.value,
                             }
                         
                         # Longer backoff for rate limiting (likely cause of None choices)
@@ -8500,7 +8501,8 @@ class AIAgent:
                                 "api_calls": api_call_count,
                                 "completed": False,
                                 "failed": True,
-                                "error": "First response truncated due to output length limit"
+                                "error": "First response truncated due to output length limit",
+                                "error_reason": FailoverReason.unknown.value,
                             }
                     
                     # Track actual token usage from response for context management
@@ -8947,7 +8949,8 @@ class AIAgent:
                                 "completed": False,
                                 "api_calls": api_call_count,
                                 "error": f"Request payload too large: max compression attempts ({max_compression_attempts}) reached.",
-                                "partial": True
+                                "partial": True,
+                                "error_reason": FailoverReason.payload_too_large.value,
                             }
                         self._emit_status(f"⚠️  Request payload too large (413) — compression attempt {compression_attempts}/{max_compression_attempts}...")
 
@@ -8976,7 +8979,8 @@ class AIAgent:
                                 "completed": False,
                                 "api_calls": api_call_count,
                                 "error": "Request payload too large (413). Cannot compress further.",
-                                "partial": True
+                                "partial": True,
+                                "error_reason": FailoverReason.payload_too_large.value,
                             }
 
                     # Check for context-length errors BEFORE generic 4xx handler.
@@ -9027,7 +9031,8 @@ class AIAgent:
                                     "completed": False,
                                     "api_calls": api_call_count,
                                     "error": f"Context length exceeded: max compression attempts ({max_compression_attempts}) reached.",
-                                    "partial": True
+                                    "partial": True,
+                                    "error_reason": FailoverReason.context_overflow.value,
                                 }
                             restart_with_compressed_messages = True
                             break
@@ -9077,7 +9082,8 @@ class AIAgent:
                                 "completed": False,
                                 "api_calls": api_call_count,
                                 "error": f"Context length exceeded: max compression attempts ({max_compression_attempts}) reached.",
-                                "partial": True
+                                "partial": True,
+                                "error_reason": FailoverReason.context_overflow.value,
                             }
                         self._emit_status(f"🗜️ Context too large (~{approx_tokens:,} tokens) — compressing ({compression_attempts}/{max_compression_attempts})...")
 
@@ -9108,7 +9114,8 @@ class AIAgent:
                                 "completed": False,
                                 "api_calls": api_call_count,
                                 "error": f"Context length exceeded ({approx_tokens:,} tokens). Cannot compress further.",
-                                "partial": True
+                                "partial": True,
+                                "error_reason": FailoverReason.context_overflow.value,
                             }
 
                     # Check for non-retryable client errors.  The classifier
@@ -9192,6 +9199,7 @@ class AIAgent:
                             "completed": False,
                             "failed": True,
                             "error": str(api_error),
+                            "error_reason": classified.reason.value,
                         }
 
                     if retry_count >= max_retries:
@@ -9275,6 +9283,7 @@ class AIAgent:
                             "completed": False,
                             "failed": True,
                             "error": _final_summary,
+                            "error_reason": classified.reason.value,
                         }
 
                     # For rate limits, respect the Retry-After header if present
