@@ -1,6 +1,7 @@
 """Tests for tools/memory_tool.py — MemoryStore, security scanning, and tool dispatcher."""
 
 import json
+import sys
 import pytest
 from pathlib import Path
 
@@ -209,6 +210,29 @@ class TestMemoryStorePersistence:
         store = MemoryStore()
         store.load_from_disk()
         assert len(store.memory_entries) == 2
+
+    def test_file_lock_uses_integer_fd_on_windows(self, tmp_path, monkeypatch):
+        calls = []
+
+        class FakeMsvcrt:
+            LK_LOCK = 1
+            LK_UNLCK = 0
+
+            @staticmethod
+            def locking(fd, mode, length):
+                calls.append((fd, mode, length))
+
+        monkeypatch.setattr("tools.memory_tool.sys.platform", "win32")
+        monkeypatch.setitem(sys.modules, "msvcrt", FakeMsvcrt)
+
+        lock_target = tmp_path / "MEMORY.md"
+
+        with MemoryStore._file_lock(lock_target):
+            assert calls
+
+        assert calls[0][1:] == (FakeMsvcrt.LK_LOCK, 1)
+        assert calls[-1][1:] == (FakeMsvcrt.LK_UNLCK, 1)
+        assert all(isinstance(fd, int) for fd, _, _ in calls)
 
 
 class TestMemoryStoreSnapshot:
