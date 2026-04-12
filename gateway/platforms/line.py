@@ -17,6 +17,7 @@ import hmac
 import json
 import logging
 import os
+import time
 import uuid
 from typing import Any, Dict, Optional
 
@@ -484,13 +485,11 @@ class LineAdapter(BasePlatformAdapter):
             logger.warning("[LINE] Reply failed (HTTP %d): %s", resp.status_code, error_body)
             return SendResult(success=False, error=f"HTTP {resp.status_code}: {error_body}")
         except Exception as e:
-            logger.error("[LINE] Reply error: %s", e)
+            logger.error("[LINE] Reply error: %s", e, exc_info=True)
             return SendResult(success=False, error=str(e))
 
     async def send_typing(self, chat_id: str, metadata: Optional[Dict[str, Any]] = None) -> None:
         """Send LINE loading animation, throttled like OpenClaw's keepalive."""
-        import time
-
         # LINE loading animation is mainly for 1:1 chats; quietly skip groups/rooms.
         if not str(chat_id).startswith("U"):
             return
