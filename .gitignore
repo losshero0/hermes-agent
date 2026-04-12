@@ -58,3 +58,8 @@ mini-swe-agent/
 # Nix
 .direnv/
 result
+PR_DESCRIPTION.md
+
+# ggcode local state
+.ggcode/
+.playwright-mcp/

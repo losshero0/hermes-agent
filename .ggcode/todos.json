@@ -1,0 +1,22 @@
+[
+  {
+    "id": "1",
+    "content": "git reset --hard origin/main 同步到最新",
+    "status": "done"
+  },
+  {
+    "id": "2",
+    "content": "在 hermes_cli/platforms.py 补上 QQ 条目",
+    "status": "done"
+  },
+  {
+    "id": "3",
+    "content": "将本地改进（base.py placeholder guard、qq.py placeholder guard、vision fallback）cherry-pick 或手动重新应用",
+    "status": "done"
+  },
+  {
+    "id": "4",
+    "content": "验证改动正确性",
+    "status": "in_progress"
+  }
+]

@@ -1497,6 +1497,7 @@ class GatewayRunner:
                        "WECOM_CALLBACK_ALLOWED_USERS",
                        "WEIXIN_ALLOWED_USERS",
                        "BLUEBUBBLES_ALLOWED_USERS",
+                       "QQ_ALLOWED_USERS",
                        "GATEWAY_ALLOWED_USERS")
         )
         _allow_all = os.getenv("GATEWAY_ALLOW_ALL_USERS", "").lower() in ("true", "1", "yes") or any(
@@ -1510,7 +1511,8 @@ class GatewayRunner:
                        "WECOM_ALLOW_ALL_USERS",
                        "WECOM_CALLBACK_ALLOW_ALL_USERS",
                        "WEIXIN_ALLOW_ALL_USERS",
-                       "BLUEBUBBLES_ALLOW_ALL_USERS")
+                       "BLUEBUBBLES_ALLOW_ALL_USERS",
+                       "QQ_ALLOW_ALL_USERS")
         )
         if not _any_allowlist and not _allow_all:
             logger.warning(
@@ -2250,6 +2252,13 @@ class GatewayRunner:
                 return None
             return BlueBubblesAdapter(config)
 
+        elif platform == Platform.QQ:
+            from gateway.platforms.qq import QQAdapter, check_qq_requirements
+            if not check_qq_requirements():
+                logger.warning("QQ: aiohttp/httpx missing or QQ_APP_ID/QQ_CLIENT_SECRET not configured")
+                return None
+            return QQAdapter(config)
+
         return None
     
     def _is_user_authorized(self, source: SessionSource) -> bool:
@@ -2291,6 +2300,7 @@ class GatewayRunner:
             Platform.WECOM_CALLBACK: "WECOM_CALLBACK_ALLOWED_USERS",
             Platform.WEIXIN: "WEIXIN_ALLOWED_USERS",
             Platform.BLUEBUBBLES: "BLUEBUBBLES_ALLOWED_USERS",
+            Platform.QQ: "QQ_ALLOWED_USERS",
         }
         platform_allow_all_map = {
             Platform.TELEGRAM: "TELEGRAM_ALLOW_ALL_USERS",
@@ -2308,6 +2318,7 @@ class GatewayRunner:
             Platform.WECOM_CALLBACK: "WECOM_CALLBACK_ALLOW_ALL_USERS",
             Platform.WEIXIN: "WEIXIN_ALLOW_ALL_USERS",
             Platform.BLUEBUBBLES: "BLUEBUBBLES_ALLOW_ALL_USERS",
+            Platform.QQ: "QQ_ALLOW_ALL_USERS",
         }
 
         # Per-platform allow-all flag (e.g., DISCORD_ALLOW_ALL_USERS=true)
@@ -6877,6 +6888,28 @@ class GatewayRunner:
 
         enriched_parts = []
         for path in image_paths:
+            # Check if a vision backend is actually available before attempting
+            # the LLM call.  When no compatible backend exists (e.g. DashScope,
+            # DeepSeek, or no auxiliary key), skip the call and return the local
+            # path so the model can use MCP image tools or other skills instead.
+            _vision_backend_ok = False
+            try:
+                from agent.auxiliary_client import resolve_vision_provider_client
+                _vp, _vc, _vm = resolve_vision_provider_client(async_mode=True)
+                _vision_backend_ok = _vc is not None
+            except Exception:
+                pass
+
+            if not _vision_backend_ok:
+                enriched_parts.append(
+                    f"[The user sent an image. It has been saved to {path}\n"
+                    f"No compatible vision model is available, so the image "
+                    f"was not analyzed automatically.\n"
+                    f"You can use an MCP image analysis tool (e.g. zai-mcp-server "
+                    f"analyze_image) or a skill to analyze it.]"
+                )
+                continue
+
             try:
                 logger.debug("Auto-analyzing user image: %s", path)
                 result_json = await vision_analyze_tool(
@@ -6892,17 +6925,18 @@ class GatewayRunner:
                         f"image_url: {path} ~]"
                     )
                 else:
+                    # Vision call returned an error — include path for MCP fallback
                     enriched_parts.append(
                         "[The user sent an image but I couldn't quite see it "
-                        "this time (>_<) You can try looking at it yourself "
-                        f"with vision_analyze using image_url: {path}]"
+                        "this time (>_<) You can try analyzing it with an MCP "
+                        f"image tool or vision_analyze using image_url: {path}]"
                     )
             except Exception as e:
                 logger.error("Vision auto-analysis error: %s", e)
                 enriched_parts.append(
                     f"[The user sent an image but something went wrong when I "
-                    f"tried to look at it~ You can try examining it yourself "
-                    f"with vision_analyze using image_url: {path}]"
+                    f"tried to look at it~ The image is saved at {path} — "
+                    f"you can try an MCP image analysis tool to examine it.]"
                 )
 
         # Combine: vision descriptions first, then the user's original text
