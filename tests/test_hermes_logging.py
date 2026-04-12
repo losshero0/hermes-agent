@@ -304,12 +304,14 @@ class TestGatewayMode:
         gw_logger = logging.getLogger("gateway.run")
         tool_logger = logging.getLogger("tools.file_tools")
 
-        # Guard against cross-test pollution: ensure child loggers inherit
-        # root level (NOTSET) and propagate upward.
-        gw_logger.setLevel(logging.NOTSET)
-        tool_logger.setLevel(logging.NOTSET)
-        gw_logger.propagate = True
-        tool_logger.propagate = True
+        # Guard against cross-test pollution: reset both the child loggers
+        # AND their implicit parent loggers.  AIAgent quiet_mode sets
+        # logging.getLogger("tools").setLevel(ERROR) which poisons the
+        # effective level of all tools.* children across xdist workers.
+        for name in ("gateway", "gateway.run", "tools", "tools.file_tools"):
+            _lg = logging.getLogger(name)
+            _lg.setLevel(logging.NOTSET)
+            _lg.propagate = True
 
         gw_logger.info("gateway msg %s", tag)
         tool_logger.info("file msg %s", tag)
