@@ -157,6 +157,24 @@ def _explicit_ambiguity(task_list: List[Dict[str, Any]]) -> bool:
     return any(marker in combined for marker in markers)
 
 
+def _explicit_decorative_parallelization(task_list: List[Dict[str, Any]]) -> bool:
+    combined = "\n".join(
+        f"{task.get('goal', '')}\n{task.get('context', '')}" for task in task_list
+    ).lower()
+    markers = (
+        "for style only",
+        "parallelize for style",
+        "for optics",
+        "optics rather than necessity",
+        "looks more impressive",
+        "looks impressive",
+        "impressive-looking",
+        "for appearance only",
+        "for show",
+    )
+    return any(marker in combined for marker in markers)
+
+
 def _explicit_single_task_justification(task_list: List[Dict[str, Any]]) -> bool:
     combined = "\n".join(
         f"{task.get('goal', '')}\n{task.get('context', '')}" for task in task_list
@@ -179,6 +197,7 @@ def _enforce_sdao_gate(task_list: List[Dict[str, Any]]) -> Optional[str]:
     has_dependencies = _has_dependency_markers(task_list)
     subtasks_independent = _infer_independence(task_list)
     explicit_ambiguity = _explicit_ambiguity(task_list)
+    explicit_decorative_parallelization = _explicit_decorative_parallelization(task_list)
     explicit_single_task_justification = _explicit_single_task_justification(task_list)
 
     mode = decide_orchestration_mode(
@@ -200,6 +219,8 @@ def _enforce_sdao_gate(task_list: List[Dict[str, Any]]) -> Optional[str]:
 
     if explicit_no_subagents:
         return "SDAO policy blocked parallel delegation: explicit no subagents preference detected, so this work must stay solo."
+    if explicit_decorative_parallelization:
+        return "SDAO policy blocked parallel delegation: decorative or style-only parallelization is not allowed under SDAO."
     if mode == "sequential":
         return "SDAO policy blocked parallel delegation: these tasks appear dependent, so handle them sequentially instead of in one parallel delegate_task batch."
     if complexity == "complex" and subtasks_independent is not True:
