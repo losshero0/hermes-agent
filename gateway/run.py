@@ -8547,6 +8547,7 @@ class GatewayRunner:
                                 _response_previewed
                                 and getattr(_sc, "already_sent", False)
                             )
+                            or getattr(_sc, "stream_content_sent", False)
                         )
                     )
                     first_response = result.get("final_response", "")
@@ -8637,6 +8638,7 @@ class GatewayRunner:
                     _response_previewed
                     and getattr(_sc, "already_sent", False)
                 )
+                or getattr(_sc, "stream_content_sent", False)
             ):
                 response["already_sent"] = True
         
