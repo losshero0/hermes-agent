@@ -180,6 +180,112 @@ class TestProviderModelNormalization:
         assert agent.model == "anthropic/claude-sonnet-4.6"
 
 
+class TestEmbeddedToolCallRecovery:
+    def test_recovers_json_tool_call_block_from_assistant_text(self, agent):
+        content, tool_calls = agent._recover_embedded_tool_calls(
+            'Let me check.\n<tool_call>{"name":"terminal","arguments":{"command":"pwd"}}</tool_call>'
+        )
+
+        assert "Let me check." in content
+        assert tool_calls is not None
+        assert len(tool_calls) == 1
+        assert tool_calls[0].function.name == "terminal"
+        assert json.loads(tool_calls[0].function.arguments) == {"command": "pwd"}
+
+    def test_recovers_malformed_minimax_parameter_block(self, agent):
+        leaked = (
+            "<tool_call>\n"
+            "<tool_call>\n"
+            '<parameter name="command">head -5 /Users/nopenotagain/.hermes/skills/tool-use/SKILL.md</parameter>\n'
+            "</invoke>\n"
+            "</minimax:tool_call>"
+        )
+
+        content, tool_calls = agent._recover_embedded_tool_calls(leaked)
+
+        assert content == ""
+        assert tool_calls is not None
+        assert len(tool_calls) == 1
+        assert tool_calls[0].function.name == "terminal"
+        assert json.loads(tool_calls[0].function.arguments) == {
+            "command": "head -5 /Users/nopenotagain/.hermes/skills/tool-use/SKILL.md"
+        }
+
+    def test_recovers_malformed_minimax_name_plus_parameter_block(self, agent):
+        leaked = (
+            "<tool_call>\n"
+            '{"name": "session_search">\n'
+            '<parameter name="limit">5</parameter>\n'
+            "</tool_call>\n"
+            "</minimax:tool_call>"
+        )
+
+        content, tool_calls = agent._recover_embedded_tool_calls(leaked)
+
+        assert content == ""
+        assert tool_calls is not None
+        assert len(tool_calls) == 1
+        assert tool_calls[0].function.name == "session_search"
+        assert json.loads(tool_calls[0].function.arguments) == {"limit": "5"}
+
+    def test_recovers_inline_parameter_name_variant(self, agent):
+        leaked = (
+            "<tool_call>\n"
+            '{"name": "terminal", "parameter name="command">mkdir -p '
+            '"/Users/nopenotagain/Hermetius/0x1-proof-kernel-fast lane/0x1/models/lambda-RLM"</parameter>\n'
+            "</tool>\n"
+            "</minimax:tool_call>"
+        )
+
+        content, tool_calls = agent._recover_embedded_tool_calls(leaked)
+
+        assert content == ""
+        assert tool_calls is not None
+        assert len(tool_calls) == 1
+        assert tool_calls[0].function.name == "terminal"
+        assert json.loads(tool_calls[0].function.arguments) == {
+            "command": 'mkdir -p "/Users/nopenotagain/Hermetius/0x1-proof-kernel-fast lane/0x1/models/lambda-RLM"'
+        }
+
+    def test_recovers_json_arguments_command_cut_off_by_parameter_close(self, agent):
+        leaked = (
+            "<tool_call>\n"
+            '{"name": "terminal", "arguments": {"command": "curl -L '
+            '\\"https://github.com/RamXX/zettelvault/archive/refs/heads/main.tar.gz\\" | '
+            'tar xz --strip-components=1 -C '
+            '\\"/Users/nopenotagain/Hermetius/0x1-proof-kernel-fastlane/0x1/right/absorb\\" '
+            '&& ls -la '
+            '\\"/Users/nopenotagain/Hermetius/0x1-proof-kernel-fastlane/0x1/right/absorb/zettelvault/\\" '
+            '2>/dev/null | head -20</parameter>\n'
+            "</invoke>\n"
+            "</minimax:tool_call>"
+        )
+
+        content, tool_calls = agent._recover_embedded_tool_calls(leaked)
+
+        assert content == ""
+        assert tool_calls is not None
+        assert len(tool_calls) == 1
+        assert tool_calls[0].function.name == "terminal"
+        assert "zettelvault/archive/refs/heads/main.tar.gz" in json.loads(tool_calls[0].function.arguments)["command"]
+
+    def test_recovers_plural_tool_calls_wrapper_with_json_list(self, agent):
+        leaked = (
+            "Best Practices\n"
+            "<tool_calls>\n"
+            '[{"name": "session_search", "arguments": {"limit": 5}}]\n'
+            "</tool_calls>"
+        )
+
+        content, tool_calls = agent._recover_embedded_tool_calls(leaked)
+
+        assert "Best Practices" in content
+        assert tool_calls is not None
+        assert len(tool_calls) == 1
+        assert tool_calls[0].function.name == "session_search"
+        assert json.loads(tool_calls[0].function.arguments) == {"limit": 5}
+
+
 # ---------------------------------------------------------------------------
 # Helper to build mock assistant messages (API response objects)
 # ---------------------------------------------------------------------------
