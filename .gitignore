@@ -58,4 +58,5 @@ mini-swe-agent/
 # Nix
 .direnv/
 result
+.DS_Store
 website/static/api/skills-index.json
