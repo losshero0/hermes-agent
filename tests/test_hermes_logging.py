@@ -296,18 +296,33 @@ class TestGatewayMode:
 
     def test_agent_log_still_receives_all(self, hermes_home):
         """agent.log (catch-all) still receives gateway AND tool records."""
-        hermes_logging.setup_logging(hermes_home=hermes_home, mode="gateway")
+        hermes_logging.setup_logging(hermes_home=hermes_home, mode="gateway", force=True)
 
-        logging.getLogger("gateway.run").info("gateway msg")
-        logging.getLogger("tools.file_tools").info("file msg")
+        import uuid
+        tag = uuid.uuid4().hex[:8]
+
+        gw_logger = logging.getLogger("gateway.run")
+        tool_logger = logging.getLogger("tools.file_tools")
+
+        # Guard against cross-test pollution: reset both the child loggers
+        # AND their implicit parent loggers.  AIAgent quiet_mode sets
+        # logging.getLogger("tools").setLevel(ERROR) which poisons the
+        # effective level of all tools.* children across xdist workers.
+        for name in ("gateway", "gateway.run", "tools", "tools.file_tools"):
+            _lg = logging.getLogger(name)
+            _lg.setLevel(logging.NOTSET)
+            _lg.propagate = True
+
+        gw_logger.info("gateway msg %s", tag)
+        tool_logger.info("file msg %s", tag)
 
         for h in logging.getLogger().handlers:
             h.flush()
 
         agent_log = hermes_home / "logs" / "agent.log"
         content = agent_log.read_text()
-        assert "gateway msg" in content
-        assert "file msg" in content
+        assert f"gateway msg {tag}" in content
+        assert f"file msg {tag}" in content
 
 
 class TestSessionContext:
